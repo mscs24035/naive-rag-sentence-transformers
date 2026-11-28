@@ -7,11 +7,26 @@ from pypdf import PdfReader
 from sentence_transformers import SentenceTransformer
 
 
+def normalize_text(text: str) -> str:
+    replacements = {
+        "\uf0b7": "-",
+        "\u2013": "-",
+        "\u2014": "-",
+        "\u2018": "'",
+        "\u2019": "'",
+        "\u201c": '"',
+        "\u201d": '"',
+    }
+    for old, new in replacements.items():
+        text = text.replace(old, new)
+    return text.encode("ascii", "replace").decode("ascii")
+
+
 def extract_pdf_pages(pdf_path: Path):
     reader = PdfReader(str(pdf_path))
     pages = []
     for number, page in enumerate(reader.pages, start=1):
-        text = page.extract_text() or ""
+        text = normalize_text(page.extract_text() or "")
         if text.strip():
             pages.append({"source": pdf_path.name, "page": number, "text": text.strip()})
     return pages
@@ -84,7 +99,7 @@ class NaiveRAG:
                 }).encode("utf-8"),
                 headers={"Content-Type": "application/json"},
             )
-            with urllib.request.urlopen(request, timeout=30) as response:
+            with urllib.request.urlopen(request, timeout=180) as response:
                 result = json.load(response)
                 return result.get("response", "").strip(), context
         except Exception:
